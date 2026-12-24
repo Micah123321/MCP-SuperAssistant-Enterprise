@@ -1121,19 +1121,72 @@ export const displayResult = (
   if (success) {
     // Optimized success result processing
     let rawResultText = '';
+    const extractedImages: Array<{ file: File; previewUrl: string }> = [];
 
     // Create result content efficiently
     const resultContent = createOptimizedElement('div', {
       className: 'function-result-success',
     });
 
-    // Raw text: used verbatim for insert/attach/copy and the <function_result> wrapper (contract).
+    // Raw text & image extraction (used for preview, manual/auto image attachment, and <function_result> wrapper).
     if (typeof result === 'object' && result !== null) {
       if (result.content && Array.isArray(result.content)) {
+        const allowedImageMimes: Record<string, string> = {
+          'image/png': 'png',
+          'image/jpeg': 'jpg',
+          'image/webp': 'webp',
+        };
+        const maxImageBytes = 4 * 1024 * 1024; // 4 MiB per image
+        const maxImages = 4;
+        const safeFn = functionName.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 40) || 'tool';
+        let imgIndex = 0;
+        for (const item of result.content) {
+          if (item?.type !== 'image' || typeof item.data !== 'string' || !item.data) continue;
+          if (imgIndex >= maxImages) break;
+          const mime = String(item.mimeType || 'image/png').toLowerCase();
+          const ext = allowedImageMimes[mime];
+          if (!ext) continue;
+          try {
+            const binary = atob(item.data);
+            if (binary.length === 0 || binary.length > maxImageBytes) continue;
+            const bytes = new Uint8Array(binary.length);
+            for (let i = 0; i < binary.length; i++) {
+              bytes[i] = binary.charCodeAt(i);
+            }
+            // Verify real image magic bytes before trusting declared mimeType
+            const isPng = bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47;
+            const isJpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+            const isWebp = bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 && bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50;
+            const validHeader = (mime === 'image/png' && isPng) || (mime === 'image/jpeg' && isJpeg) || (mime === 'image/webp' && isWebp);
+            if (!validHeader) {
+              logger.warn('Skipping MCP image with mismatched magic bytes:', mime);
+              continue;
+            }
+            imgIndex++;
+            const fileName = `mcp-${safeFn}-${callId}-${imgIndex}.${ext}`;
+            const file = new File([bytes], fileName, { type: mime, lastModified: Date.now() });
+            extractedImages.push({
+              file,
+              previewUrl: `data:${mime};base64,${item.data}`,
+            });
+          } catch (imgDecodeErr) {
+            logger.warn('Failed to decode MCP image block:', imgDecodeErr);
+          }
+        }
+
         const textParts = result.content
           .filter((item: any) => item.type === 'text' && item.text)
           .map((item: any) => item.text);
-        rawResultText = textParts.length > 0 ? textParts.join('\n') : JSON.stringify(result, null, 2);
+        if (textParts.length > 0) {
+          rawResultText = textParts.join('\n');
+          if (extractedImages.length > 0) {
+            rawResultText += `\n[Attached ${extractedImages.length} image(s): ${extractedImages.map(i => i.file.name).join(', ')}]`;
+          }
+        } else if (extractedImages.length > 0) {
+          rawResultText = `[Attached ${extractedImages.length} image(s): ${extractedImages.map(i => i.file.name).join(', ')}]`;
+        } else {
+          rawResultText = JSON.stringify(result, null, 2);
+        }
       } else {
         rawResultText = JSON.stringify(result, null, 2);
       }
@@ -1171,6 +1224,28 @@ export const displayResult = (
         showAll.remove();
       };
       resultContent.appendChild(showAll);
+    }
+
+    // Render extracted MCP image previews when present (e.g. Playwright screenshots)
+    if (extractedImages.length > 0) {
+      const imageGrid = createOptimizedElement('div', {
+        className: 'mcp-result-images',
+      });
+      extractedImages.forEach(({ file, previewUrl }) => {
+        const card = createOptimizedElement('div', { className: 'mcp-result-image-card' });
+        const img = document.createElement('img');
+        img.src = previewUrl;
+        img.alt = file.name;
+        img.className = 'mcp-result-image-thumb';
+        const caption = createOptimizedElement('div', {
+          className: 'mcp-result-image-name',
+          textContent: `${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`,
+        });
+        card.appendChild(img);
+        card.appendChild(caption);
+        imageGrid.appendChild(card);
+      });
+      resultContent.appendChild(imageGrid);
     }
 
     // Add result to panel
@@ -1409,6 +1484,44 @@ export const displayResult = (
     // Only add attach button if supported
     const adapter = getCurrentAdapter();
     if (adapter && adapterSupportsCapability('file-attachment')) {
+      if (extractedImages.length > 0) {
+        const attachImagesBtn = createOptimizedElement('button', {
+          className: 'attach-file-button attach-images-button',
+          innerHTML: `${ICONS.ATTACH}<span>Attach Images (${extractedImages.length})</span>`,
+          styles: {
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '6px',
+          },
+          attributes: {
+            type: 'button',
+          },
+        }) as HTMLButtonElement;
+        attachImagesBtn.onclick = async () => {
+          const currentAdapter = getCurrentAdapter();
+          if (!currentAdapter || typeof currentAdapter.attachFile !== 'function') {
+            attachImagesBtn.textContent = 'Attach Failed';
+            return;
+          }
+          attachImagesBtn.disabled = true;
+          let okCount = 0;
+          for (const { file } of extractedImages) {
+            try {
+              const ok = await currentAdapter.attachFile(file);
+              if (ok) okCount++;
+            } catch (err) {
+              logger.warn('Manual image attach failed:', err);
+            }
+          }
+          attachImagesBtn.textContent = okCount > 0 ? `Attached ${okCount}/${extractedImages.length}` : 'Attach Failed';
+          setTimeout(() => {
+            attachImagesBtn.innerHTML = `${ICONS.ATTACH}<span>Attach Images (${extractedImages.length})</span>`;
+            attachImagesBtn.disabled = false;
+          }, 2000);
+        };
+        buttonContainer.appendChild(attachImagesBtn);
+      }
       buttonContainer.appendChild(attachButton);
     }
 
@@ -1498,8 +1611,9 @@ export const displayResult = (
           ElementPool.release(fakeElements.button);
         });
     } else {
-      // Dispatch event for normal-sized results
+      // Dispatch event for normal-sized results (include extracted MCP images for auto-attach)
       const wrappedResult = `<function_result call_id="${callId}">\n${rawResultText}\n</function_result>`;
+      const imageFiles = extractedImages.map(i => i.file);
 
       // Dispatch event - delays are handled by automation service
       scheduleWork(() => {
@@ -1507,6 +1621,7 @@ export const displayResult = (
           new CustomEvent('mcp:tool-execution-complete', {
             detail: {
               result: wrappedResult,
+              imageFiles: imageFiles.length > 0 ? imageFiles : undefined,
               skipAutoInsertCheck: false
             },
           }),

@@ -165,6 +165,65 @@ mcp-superassistant-proxy --config $configPath --outputTransport sse --port 3006 
 
 ---
 
+## 5.5、补齐「网页测试 + 交付截图 + 图片自动回传」工作流（v0.7.3-enterprise.2 新增）
+
+从 `v0.7.3-enterprise.2` 起，本分支支持**自动提取 MCP 返回的 `image` 内容块（PNG / JPEG / WebP，单图 ≤ 4 MiB、单次最多 4 张，校验真实文件头）**：
+
+- 在工具结果卡片中**直接渲染缩略图预览**，并提供 **`Attach Images (N)`** 手动挂图按钮；
+- 开启 **Auto-Insert**（以及可选 **Auto-Submit**）后，**自动通过企业版 `input.composer-file-input[type="file"]` 把截图挂为附件**（支持回退到拖拽模拟），再把 `<function_result>` 文本一起发回 Gemini Enterprise 做视觉验收；
+- 不会再把几十上百 KB 的原始 base64 文本塞进输入框。
+
+### 1. 在同一个 `config.json` 中接入 `@playwright/mcp`
+
+```bash
+npm install -g @playwright/mcp@0.0.88
+```
+
+在 `config.json` 中并列加入 `playwright`（示例为 Windows 直连 `node`，`--headless` + `--isolated` + `--image-responses allow`，截图同时保存到 `screenshots` 目录）：
+
+```json
+{
+  "mcpServers": {
+    "desktop-commander": {
+      "command": "node",
+      "args": [
+        "E:\\nvm\\v24.24.0\\node_modules\\@wonderwhy-er\\desktop-commander\\dist\\index.js"
+      ]
+    },
+    "playwright": {
+      "command": "node",
+      "args": [
+        "E:\\nvm\\v24.24.0\\node_modules\\@playwright\\mcp\\cli.js",
+        "--browser", "chrome",
+        "--headless",
+        "--isolated",
+        "--image-responses", "allow",
+        "--viewport-size", "1280x800",
+        "--output-dir", "C:\\Users\\<你的用户名>\\.mcp-superassistant\\screenshots"
+      ]
+    }
+  }
+}
+```
+
+> **省 token 建议**：接入后总工具数会变成 50 个，请在侧边栏 **Tools** 中只勾选核心子集（例如 `browser_navigate`、`browser_snapshot`、`browser_click`、`browser_type`、`browser_console_messages`、`browser_network_requests`、`browser_resize`、`browser_take_screenshot`、`browser_close`），保持网页端模型稳定。
+
+### 2. 可直接粘贴进 `Instructions → Custom Instructions` 的验收模板
+
+打开右侧侧边栏 **Instructions → Custom Instructions** 并勾选启用，贴入以下内容：
+
+```markdown
+涉及网页或界面改动时，按以下交付验收流程执行：
+1. 使用 playwright.browser_navigate 打开目标 URL。
+2. 检查控制台错误（browser_console_messages）和失败网络请求（browser_network_requests）。
+3. 使用 browser_snapshot 验证核心元素和文案，并按需要执行关键点击/输入交互。
+4. 分别在桌面视口（1280x800）和窄屏视口（390x844）调用 browser_resize + browser_take_screenshot 截图，结合回传图片检查视觉布局与对齐。
+5. 测试完成后调用 browser_close 释放浏览器。
+6. 最终交付时必须交代：测试 URL、视口、控制台错误数、核心交互结果、截图路径及未覆盖项。未完成测试与截图前不得宣称验收完成。
+```
+
+---
+
 ## 六、常见问题排查
 
 ### 1. 侧边栏显示 `Connected`，但输入框旁没有 `MCP` 按钮

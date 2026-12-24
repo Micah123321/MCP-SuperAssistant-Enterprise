@@ -366,6 +366,37 @@ export class GeminiAdapter extends BaseAdapterPlugin {
         return false;
       }
 
+      // Gemini Enterprise: prefer direct file input assignment (more reliable with Angular composer)
+      if (window.location.hostname === 'enterprise.gemini.google.com') {
+        const enterpriseFileInput = (options?.inputElement ??
+          document.querySelector('input.composer-file-input[type="file"]')) as HTMLInputElement | null;
+        if (enterpriseFileInput) {
+          try {
+            const beforeCount = this.getEnterpriseAttachmentCount();
+            const dt = new DataTransfer();
+            dt.items.add(file);
+            enterpriseFileInput.files = dt.files;
+            enterpriseFileInput.dispatchEvent(new Event('input', { bubbles: true }));
+            enterpriseFileInput.dispatchEvent(new Event('change', { bubbles: true }));
+            const previewFound = await this.checkFilePreview(beforeCount);
+            this.emitExecutionCompleted('attachFile', {
+              fileName: file.name,
+              fileType: file.type,
+              fileSize: file.size,
+              inputElement: enterpriseFileInput.tagName
+            }, {
+              success: true,
+              previewFound,
+              method: 'enterprise-file-input'
+            });
+            this.context.logger.debug(`Enterprise file input attach triggered for ${file.name} (previewFound=${previewFound})`);
+            return true;
+          } catch (inputErr) {
+            this.context.logger.warn('Enterprise file input attach failed, falling back to drag-drop:', inputErr);
+          }
+        }
+      }
+
       // Load drop listener script into page context
       const success = await this.injectFileDropListener();
       if (!success) {
@@ -1390,18 +1421,35 @@ export class GeminiAdapter extends BaseAdapterPlugin {
     });
   }
 
-  private async checkFilePreview(): Promise<boolean> {
+  private getEnterpriseAttachmentCount(): number {
+    const container = document.querySelector('.composer-attachments');
+    return container ? container.children.length : 0;
+  }
+
+  private async checkFilePreview(beforeEnterpriseCount?: number): Promise<boolean> {
     return new Promise(resolve => {
       setTimeout(() => {
+        if (window.location.hostname === 'enterprise.gemini.google.com') {
+          const afterCount = this.getEnterpriseAttachmentCount();
+          const ok = typeof beforeEnterpriseCount === 'number'
+            ? afterCount > beforeEnterpriseCount
+            : afterCount > 0;
+          if (ok) {
+            this.context.logger.debug(`Enterprise attachment count increased to ${afterCount}`);
+            resolve(true);
+            return;
+          }
+          // Fall through to generic selectors in case Enterprise changes attachment container class
+        }
         const filePreview = document.querySelector(this.getSelector('filePreview'));
-        if (filePreview) {
+        if (filePreview && !filePreview.classList.contains('composer-attachments')) {
           this.context.logger.debug('File preview element found after attachment');
           resolve(true);
         } else {
           this.context.logger.warn('File preview element not found after attachment');
           resolve(false);
         }
-      }, 500);
+      }, 700);
     });
   }
 

@@ -72,6 +72,7 @@ export interface ToolExecutionCompleteDetail {
   result?: string;
   isFileAttachment?: boolean;
   file?: File;
+  imageFiles?: File[];
   fileName?: string;
   confirmationText?: string;
   skipAutoInsertCheck?: boolean;
@@ -381,6 +382,37 @@ export class AutomationService {
         }
       }
       
+      // Handle image attachments returned inside MCP content blocks (e.g. Playwright screenshots)
+      else if (detail.imageFiles && detail.imageFiles.length > 0) {
+        let attachedCount = 0;
+        if (attachFile) {
+          for (const imgFile of detail.imageFiles) {
+            try {
+              const ok = await attachFile(imgFile);
+              if (ok) {
+                attachedCount++;
+              } else {
+                logger.warn('[AutomationService] Image attachment returned false:', imgFile.name);
+              }
+            } catch (imgErr) {
+              logger.error('[AutomationService] Error attaching MCP image:', imgFile.name, imgErr);
+            }
+          }
+          if (attachedCount > 0) {
+            // Let host composer finish rendering image previews before inserting text / submitting
+            await new Promise(resolve => setTimeout(resolve, 250));
+          }
+        } else {
+          logger.warn('[AutomationService] Adapter has no attachFile; skipping MCP image attachment');
+        }
+
+        if (detail.result && insertText) {
+          const textOk = await insertText(detail.result, { source: 'tool-result' });
+          return textOk || attachedCount > 0;
+        }
+        return attachedCount > 0;
+      }
+
       // Handle text insertion
       else if (detail.result && insertText) {
         logger.debug('[AutomationService] Auto inserting text result');

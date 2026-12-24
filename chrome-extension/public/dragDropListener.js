@@ -26,6 +26,9 @@
     // }
     // Target the drop zone with multiple fallback selectors
     const dropZone =
+      document.querySelector('.composer-input-wrapper[aielementfiledrop]') ||
+      document.querySelector('.composer-input-wrapper') ||
+      document.querySelector('.composer-input-box') ||
       document.querySelector('div[xapfileselectordropzone]') ||
       document.querySelector('.text-input-field') ||
       document.querySelector('.input-area') ||

@@ -4,7 +4,7 @@
 >
 > - **完整中文使用教程**：[TUTORIAL_ZH.md](./TUTORIAL_ZH.md)
 > - **预构建安装包（Chrome + Firefox）**：前往 [Releases](https://github.com/Micah123321/MCP-SuperAssistant-Enterprise/releases) 下载 `mcp-superassistant-enterprise-chrome.zip` 或 `mcp-superassistant-enterprise-firefox.zip` 解压后加载即可，无需自己构建。
-> - **改动范围**：仅修改 5 个文件（`+113 / -43`）：`gemini.adapter.ts`、`gemini.config.ts`、`SidebarManager.tsx`、`input-chips.ts`、`styles.ts`。
+> - **最新版本 `v0.7.3-enterprise.2`**：新增 **MCP 返回图片自动提取、卡片预览、手动/自动挂图**（适配企业版 `input.composer-file-input`），配合 `@playwright/mcp` 实现网页测试与交付截图自动回传视觉验收；教程中附 `Custom Instructions` 验收模板。
 
 ---
 

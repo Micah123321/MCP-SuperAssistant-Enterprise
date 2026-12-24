@@ -1354,6 +1354,34 @@ const baseStyles = `
   /* pre now owns the scroll (panel no longer clamps to 200px) */
   .function-result-success .result-pre { max-height: 320px; overflow: auto; }
 
+  /* Extracted MCP image previews (e.g. Playwright screenshots) */
+  .mcp-result-images {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 10px 10px;
+    border-top: 1px solid rgba(128, 128, 128, 0.2);
+  }
+  .mcp-result-image-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 240px;
+  }
+  .mcp-result-image-thumb {
+    max-width: 240px;
+    max-height: 160px;
+    border-radius: 6px;
+    border: 1px solid rgba(128, 128, 128, 0.25);
+    object-fit: contain;
+    background: rgba(0, 0, 0, 0.08);
+  }
+  .mcp-result-image-name {
+    font-size: 11px;
+    opacity: 0.75;
+    word-break: break-all;
+  }
+
   /* ------------------------------------------------------------------
    * Minimal skin (last, so it wins): one quiet row per call
    *   [icon] name  description ............ [Run] [v]
