@@ -48,6 +48,13 @@
 5. 点击左上角 **加载已解压的扩展程序**，选中刚刚解压的目录（该目录内应直接看到 `manifest.json`）。
 6. 确认扩展卡片显示 **MCP SuperAssistant 0.7.3** 且已启用。
 
+### Firefox 加载方式（临时调试）
+
+1. 在 Releases 下载 `mcp-superassistant-enterprise-firefox.zip` 并解压到固定目录（例如 `~/.mcp-superassistant/firefox-extension-enterprise`）。
+2. 地址栏打开 `about:debugging` → 左侧点击 **此 Firefox** → **临时载入附加组件**。
+3. 选中解压目录中的 `manifest.json`（该包的 `gecko.id` 已改为 `mcp-superassistant-enterprise@local`，避免与原版 AMO 扩展冲突）。
+4. *注意：正式版 Firefox 重启后会移除临时载入的未签名扩展；如需永久安装，建议使用 Chrome，或使用 Firefox Developer Edition / Nightly / ESR。*
+
 ---
 
 ## 四、配置并启动本地 MCP 代理

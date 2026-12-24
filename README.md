@@ -3,7 +3,7 @@
 > 本仓库基于上游 [srbhptl39/MCP-SuperAssistant](https://github.com/srbhptl39/MCP-SuperAssistant) `v0.7.3`（`30bb204`），新增 **Google Gemini Enterprise（`enterprise.gemini.google.com`）** 适配并修复了原版 `GeminiAdapter` 中 `autoInsert` / `autoSubmit` / `autoExecute` 开关错位问题，默认构建**不含任何遥测密钥**。
 >
 > - **完整中文使用教程**：[TUTORIAL_ZH.md](./TUTORIAL_ZH.md)
-> - **预构建 Chrome 安装包**：前往 [Releases](https://github.com/Micah123321/MCP-SuperAssistant-Enterprise/releases) 下载 `mcp-superassistant-enterprise-chrome.zip` 解压后加载即可，无需自己构建。
+> - **预构建安装包（Chrome + Firefox）**：前往 [Releases](https://github.com/Micah123321/MCP-SuperAssistant-Enterprise/releases) 下载 `mcp-superassistant-enterprise-chrome.zip` 或 `mcp-superassistant-enterprise-firefox.zip` 解压后加载即可，无需自己构建。
 > - **改动范围**：仅修改 5 个文件（`+113 / -43`）：`gemini.adapter.ts`、`gemini.config.ts`、`SidebarManager.tsx`、`input-chips.ts`、`styles.ts`。
 
 ---
